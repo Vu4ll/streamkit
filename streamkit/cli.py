@@ -14,6 +14,7 @@ from . import __version__
 from .encoders import VERIFIED_ON, get_encoder_profile, list_encoder_profiles, profiles_for_ingest
 from .ingest import mask_ingest, parse_ingest
 from .obs import brb_scene_collection
+from .obs_export import write_obs_setup_zip
 from .presets import check_ceiling, recommend_portrait_preset, recommend_preset
 from .relay_config import load_relay_spec, relay_summary, write_mediamtx_config
 from .setup import (
@@ -140,6 +141,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_setup_relay.add_argument("--config", default=None, help="path to the setup config JSON file")
     p_setup_relay.add_argument("--out", required=True, help="path for the generated MediaMTX YAML")
     p_setup_relay.add_argument("--force", action="store_true", help="overwrite --out if it already exists")
+
+    p_obs_export = setup_sub.add_parser(
+        "obs-export", help="write a portable OBS setup ZIP with scenes, profile and WebSocket settings"
+    )
+    p_obs_export.add_argument("--config", default=None, help="path to the setup config JSON file")
+    p_obs_export.add_argument("--out", required=True, help="path for the generated OBS setup ZIP")
+    p_obs_export.add_argument("--force", action="store_true", help="overwrite --out if it already exists")
     return parser
 
 
@@ -564,6 +572,20 @@ def _run_setup_command(args: argparse.Namespace) -> int:
         config = _load_setup_or_fail(store)
         target = write_setup_relay(config, args.out, force=args.force)
         print(json.dumps({"config_path": str(target)}, indent=2))
+        return 0
+    if command == "obs-export":
+        config = _load_setup_or_fail(store)
+        target = write_obs_setup_zip(config, args.out, force=args.force)
+        print(
+            json.dumps(
+                {
+                    "package_path": str(target),
+                    "contains_secrets": True,
+                    "note": "Contains your stream key and OBS WebSocket password. Keep it private.",
+                },
+                indent=2,
+            )
+        )
         return 0
     raise ValueError(f"unknown setup command: {command!r}")
 

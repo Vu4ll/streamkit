@@ -369,11 +369,12 @@
               <div class="setup-actions">
                 <button class="btn btn-success" id="setup-verify-btn" type="button">Run setup verification</button>
                 <button class="btn btn-primary" id="setup-save-btn" type="button">Save settings</button>
+                <button class="btn btn-sm btn-primary" id="setup-download-obs" type="button">Download OBS setup package</button>
                 <button class="btn btn-sm btn-secondary" id="setup-download-relay" type="button">Download MediaMTX config</button>
                 <button class="btn btn-sm btn-secondary" id="setup-download-diagnostic" type="button">Download diagnostic report (secrets removed)</button>
                 <button class="btn btn-sm btn-secondary" id="setup-download-export" type="button">Export safe configuration</button>
               </div>
-              <p class="setup-hint">The MediaMTX config contains stream keys. Keep it private. Diagnostic reports and safe exports never include passwords or stream keys.</p>
+              <p class="setup-hint">The OBS setup package contains your scenes, OBS profile, stream key and OBS WebSocket settings for a portable or existing OBS. The MediaMTX config also contains stream keys. Keep both private. Diagnostic reports and safe exports never include passwords or stream keys.</p>
               <div class="setup-result" id="setup-verify-result" hidden></div>
               <div class="setup-subhead"><strong>Test stream instructions</strong></div>
               <ol class="setup-list" id="setup-test-stream"><li>Run verification to see the test stream steps for your setup.</li></ol>

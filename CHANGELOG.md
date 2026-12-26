@@ -4,6 +4,10 @@ All notable changes to streamkit are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- Portable OBS setup package: when a setup is saved, the Verify step of the setup wizard and `streamkit setup obs-export --out PATH` create `streamkit-obs-setup.zip`. The ZIP contains an OBS scene collection with the configured live, BRB, connection lost and reconnecting scenes, an OBS profile with the RTMP stream destination and 1080p30 defaults, an obs-websocket configuration matching the saved port and password, readable stream settings and import instructions for portable or existing OBS. The live scene stays empty for the streamer's own sources; standby scenes include a dark background and status text. The package contains the real stream key and OBS WebSocket password, is treated as private, and is not part of safe setup exports or diagnostics.
+
 ## [0.3.0-alpha] - 2026-12-26
 
 ### Added

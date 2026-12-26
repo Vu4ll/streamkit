@@ -49,6 +49,19 @@ In setup step 5 choose scene names for:
 
 These mappings are saved for the reliability engine. The setup wizard validates the connection and discovers scenes; it does not send live scene-switch commands to OBS yet. Keep that limitation in mind when testing automation.
 
+## 5. Use the generated OBS setup package
+
+When a setup is saved, StreamKit can generate a private `streamkit-obs-setup.zip` from the dashboard Verify step (**Download OBS setup package**) or with `streamkit setup obs-export --out PATH`.
+
+It contains a scene collection with all four configured scene names, an OBS profile with 1080p30 defaults and your saved RTMP server and stream key, an obs-websocket `config.json` matching your saved port and password, readable settings in `stream-settings.txt`, and a `README.md` with exact copy steps.
+
+- **Fresh portable OBS:** close OBS, extract the ZIP and copy its `obs-studio` folder into `<portable OBS>/config/`. On Windows, portable OBS uses that folder when `portable_mode.txt` exists in the OBS folder or when OBS starts with `--portable`. The included `user.ini` selects the `StreamKit` profile and scene collection.
+- **Existing OBS:** close OBS, back up your OBS config folder and copy the scene collection, profile folder and obs-websocket config as described in the ZIP's `README.md`. You can also import only the scene collection through **Scene Collection → Import** and select the profile manually.
+
+The live scene is empty so you can add your camera or game capture. The BRB, connection lost and reconnecting scenes contain a dark background and status text. The package is generated for the operating system of the StreamKit machine; Windows gets GDI+ text sources and macOS/Linux gets FreeType text sources. OBS Studio itself is not included in the ZIP.
+
+The package contains your real stream key and OBS WebSocket password. Keep it private; do not use **Export safe configuration** or the diagnostic report when you need a shareable file.
+
 ## Common OBS settings that cause failures
 
 - WebSocket server disabled in OBS → connection refused or timeout.

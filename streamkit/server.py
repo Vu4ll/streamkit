@@ -14,11 +14,12 @@ import threading
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlsplit
 
 from .alerts import AlertStore, AlertStoreError
 from .health import get_health
+from .obs_export import OBS_SETUP_FILENAME, build_obs_setup_zip
 from .obs_probe import probe_obs
 from .servers import ServerRegistry
 from .state import DashboardState, StateConflict, StateError, StateStoreError
@@ -69,6 +70,27 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_bytes(
+        self,
+        status: int,
+        body: bytes,
+        content_type: str,
+        *,
+        filename: Optional[str] = None,
+        headers: Optional[Dict[str, str]] = None,
+    ) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if filename:
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -495,6 +517,21 @@ class DashboardHandler(SimpleHTTPRequestHandler):
                 self._send_json(
                     200,
                     {"filename": "mediamtx.yml", "yaml": render_relay_yaml(config)},
+                )
+                return
+            if action == "obs-export":
+                config = self._load_setup()
+                if config is None:
+                    self._send_json(404, {"error": "no saved setup"})
+                    return
+                package = build_obs_setup_zip(config)
+                self.state_service.external_update("setup.obs_export", "Portable OBS setup package downloaded.")
+                self._send_bytes(
+                    200,
+                    package,
+                    "application/zip",
+                    filename=OBS_SETUP_FILENAME,
+                    headers={"X-Streamkit-Contains-Secrets": "true"},
                 )
                 return
             self._send_json(404, {"error": "unknown setup endpoint"})

@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -126,6 +127,35 @@ class SetupCliTests(unittest.TestCase):
             forced = run_cli("setup", "relay", "--config", str(config), "--out", str(relay2), "--force")
             self.assertEqual(forced.returncode, 0, forced.stderr)
 
+            obs_zip = td_path / "obs-setup.zip"
+            res = run_cli("setup", "obs-export", "--config", str(config), "--out", str(obs_zip))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            summary = json.loads(res.stdout)
+            self.assertEqual(summary["package_path"], str(obs_zip))
+            self.assertTrue(summary["contains_secrets"])
+            for secret in ("cli-secret-key-9876", "cli-backup-key-5432", "cli-obs-password"):
+                self.assertNotIn(secret, res.stdout)
+            self.assertTrue(zipfile.is_zipfile(obs_zip))
+            with zipfile.ZipFile(obs_zip) as archive:
+                scenes = json.loads(
+                    archive.read("obs-studio/basic/scenes/StreamKit.json").decode("utf-8")
+                )
+                service = json.loads(
+                    archive.read("obs-studio/basic/profiles/StreamKit/service.json").decode("utf-8")
+                )
+            self.assertEqual(
+                [item["name"] for item in scenes["scene_order"]],
+                ["Live Program", "BRB", "Lost", "Waiting"],
+            )
+            self.assertEqual(service["settings"]["key"], "cli-secret-key-9876")
+            again = run_cli("setup", "obs-export", "--config", str(config), "--out", str(obs_zip))
+            self.assertEqual(again.returncode, 2)
+            self.assertIn("refusing to overwrite", again.stderr)
+            forced_obs = run_cli(
+                "setup", "obs-export", "--config", str(config), "--out", str(obs_zip), "--force"
+            )
+            self.assertEqual(forced_obs.returncode, 0, forced_obs.stderr)
+
     def test_show_secrets_flag_reveals_ingest_url(self):
         with tempfile.TemporaryDirectory() as td:
             answers = Path(td) / "answers.json"
@@ -146,6 +176,7 @@ class SetupCliTests(unittest.TestCase):
                 ("setup", "show", "--config", str(config)),
                 ("setup", "verify", "--config", str(config), "--no-probe"),
                 ("setup", "relay", "--config", str(config), "--out", str(td_path / "m.yml")),
+                ("setup", "obs-export", "--config", str(config), "--out", str(td_path / "obs.zip")),
                 ("setup", "export", "--config", str(config)),
             ):
                 with self.subTest(args=args):

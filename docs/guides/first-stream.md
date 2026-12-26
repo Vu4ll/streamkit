@@ -69,7 +69,29 @@ Use the copy buttons in step 3 of the wizard. The key is revealed only for that 
 
 Replace `ADDRESS` with the address the encoder can reach: `127.0.0.1` for OBS on the relay computer, your computer's LAN IP for a phone on the same Wi-Fi, or the server's public IP or hostname for a VPS.
 
-## 5. Verify and test
+## 5. Optional: download a ready OBS setup package
+
+After saving a setup, use **Download OBS setup package** in the wizard's Verify step. Or run:
+
+```bash
+streamkit setup obs-export --out streamkit-obs-setup.zip
+```
+
+The ZIP contains:
+
+- an OBS scene collection with the four configured scene names (`Live`, `BRB`, `Connection lost`, `Reconnecting` by default),
+- a ready OBS profile `StreamKit` with 1080p30, 4500 kbps video and the configured RTMP server and stream key,
+- an obs-websocket configuration matching the saved port and password,
+- `stream-settings.txt` with readable RTMP, SRT and WebSocket values, and
+- `README.md` with import steps for portable OBS and existing OBS installations.
+
+The live scene stays empty for your own camera or game capture. The BRB, connection lost and reconnecting scenes include a dark background and a status text source. Text sources are generated for the operating system where the package is created.
+
+For a fresh portable OBS on Windows, close OBS and copy the `obs-studio` folder from the ZIP into `<portable OBS>/config/`. For an existing OBS installation, close OBS, back up your config folder and copy the scene collection and profile folders as described in the ZIP's `README.md`; you can also import only the scene collection through **Scene Collection → Import**.
+
+The OBS setup package contains your real stream key and OBS WebSocket password, unlike the safe configuration export and diagnostic report. Keep the ZIP and extracted files private.
+
+## 6. Verify and test
 
 In the wizard Verify step, choose **Run setup verification**. It checks:
 
@@ -92,11 +114,11 @@ http://127.0.0.1:9997/v3/paths/list
 
 The configured path should show `ready: true` while the encoder is publishing.
 
-## 6. Keep your setup private
+## 7. Keep your setup private
 
 - Use **Download diagnostic report** for help requests. Stream keys and OBS passwords are removed.
 - Use **Export safe configuration** to save non-secret settings.
-- Never share `mediamtx.yml`, `streamkit setup show --reveal` output or screenshots that show a stream key.
+- Never share `mediamtx.yml`, `streamkit-obs-setup.zip`, its extracted `service.json`, `config.json` or `stream-settings.txt`, `streamkit setup show --reveal` output or screenshots that show a stream key.
 - For connection problems, see [Troubleshooting](troubleshooting.md).
 
 Automatic OBS scene switching is not sent by this wizard. The wizard saves the scene mapping for the reliability engine; a live scene-switching transport remains separate work.

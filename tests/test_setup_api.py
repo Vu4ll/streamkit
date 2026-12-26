@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import sys
@@ -7,6 +8,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -403,6 +405,80 @@ class SetupApiTests(unittest.TestCase):
                             self.assertIsNone(payload["setup"]["config"]["verified_at"])
                             self.assertTrue(payload["verification"]["troubleshooting"])
                             self.assertNotIn("obs-pass", json.dumps(payload))
+            finally:
+                self.stop_server(srv, thread)
+
+    def test_obs_export_returns_private_zip_and_requires_write_action(self):
+        with tempfile.TemporaryDirectory() as td:
+            setup_path = Path(td) / "setup.json"
+            srv, thread, base = self.start_server(setup_path)
+            try:
+                status, payload = self.request_json(
+                    base + "/api/setup/obs-export",
+                    method="POST",
+                    headers={"X-Streamkit-Action": "setup:write"},
+                )
+                self.assertEqual(status, 404)
+                self.assertEqual(payload["error"], "no saved setup")
+
+                config = SetupConfig(
+                    stream_key="api-obs-secret-key-1234",
+                    backup_stream_key="api-obs-backup-key-5678",
+                    obs_port=4456,
+                    obs_password="api-obs-pass",
+                    live_scene="Live Program",
+                    brb_scene="BRB",
+                    connection_lost_scene="Lost",
+                    reconnecting_scene="Waiting",
+                )
+                SetupStore(setup_path).save(config)
+
+                for headers in ({}, {"X-Streamkit-Action": "setup:read"}):
+                    req = urllib.request.Request(
+                        base + "/api/setup/obs-export", data=b"", method="POST", headers=headers
+                    )
+                    with self.assertRaises(urllib.error.HTTPError) as context:
+                        urllib.request.urlopen(req, timeout=5)
+                    self.assertEqual(context.exception.code, 403)
+                    context.exception.close()
+
+                req = urllib.request.Request(
+                    base + "/api/setup/obs-export",
+                    data=b"",
+                    method="POST",
+                    headers={"X-Streamkit-Action": "setup:write"},
+                )
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    self.assertEqual(resp.headers.get("Content-Type"), "application/zip")
+                    self.assertEqual(
+                        resp.headers.get("Content-Disposition"),
+                        'attachment; filename="streamkit-obs-setup.zip"',
+                    )
+                    self.assertEqual(resp.headers.get("Cache-Control"), "no-store")
+                    self.assertEqual(resp.headers.get("X-Streamkit-Contains-Secrets"), "true")
+                    body = resp.read()
+                with zipfile.ZipFile(io.BytesIO(body)) as archive:
+                    names = set(archive.namelist())
+                    self.assertIn("obs-studio/basic/scenes/StreamKit.json", names)
+                    self.assertIn("obs-studio/basic/profiles/StreamKit/service.json", names)
+                    scenes = json.loads(
+                        archive.read("obs-studio/basic/scenes/StreamKit.json").decode("utf-8")
+                    )
+                    service = json.loads(
+                        archive.read("obs-studio/basic/profiles/StreamKit/service.json").decode("utf-8")
+                    )
+                self.assertEqual(
+                    [item["name"] for item in scenes["scene_order"]],
+                    ["Live Program", "BRB", "Lost", "Waiting"],
+                )
+                self.assertEqual(service["settings"]["key"], "api-obs-secret-key-1234")
+
+                status, payload = self.request_json(base + "/api/setup/export")
+                self.assertEqual(status, 200)
+                text = json.dumps(payload)
+                for secret in ("api-obs-secret-key-1234", "api-obs-backup-key-5678", "api-obs-pass"):
+                    self.assertNotIn(secret, text)
             finally:
                 self.stop_server(srv, thread)
 

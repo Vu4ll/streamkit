@@ -2186,6 +2186,50 @@ function renderSettingsContent() {
     } catch (err) { setupShowError(err.message); }
   }
 
+  async function downloadSetupObs() {
+    const button = $("#setup-download-obs");
+    const label = button ? button.textContent : "Download OBS setup package";
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Building OBS package…";
+    }
+    try {
+      const headers = authHeaders({ Accept: "application/zip" });
+      headers["X-Streamkit-Action"] = "setup:write";
+      let res;
+      try {
+        res = await fetch("/api/setup/obs-export", { method: "POST", headers, cache: "no-store" });
+      } catch (err) {
+        throw new Error("Cannot reach the local StreamKit API. Start it with: python -m streamkit dashboard");
+      }
+      if (res.status === 401) {
+        handleUnauthorized();
+        throw new Error("Authentication required");
+      }
+      if (!res.ok) {
+        let data = null;
+        try { data = await res.json(); } catch (err) { data = null; }
+        throw new Error(data && data.error ? String(data.error) : "Request failed (HTTP " + res.status + ")");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "streamkit-obs-setup.zip";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setupShowStatus("Downloaded the portable OBS setup package. It contains your stream key and OBS WebSocket password; keep it private.");
+    } catch (err) { setupShowError(err.message); }
+    finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = label;
+      }
+    }
+  }
+
   async function downloadSetupDiagnostic() {
     try {
       const data = await setupRequest("/api/setup/diagnostic");
@@ -2530,6 +2574,7 @@ function renderSettingsContent() {
         if (setupState.payload) await saveSetupPayload(buildAllSetupPayload(), "Settings saved.");
       } catch (err) { setupShowError(err.message); }
     });
+    $("#setup-download-obs").addEventListener("click", downloadSetupObs);
     $("#setup-download-relay").addEventListener("click", downloadSetupRelay);
     $("#setup-download-diagnostic").addEventListener("click", downloadSetupDiagnostic);
     $("#setup-download-export").addEventListener("click", downloadSetupExport);
