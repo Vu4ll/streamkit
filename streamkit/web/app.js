@@ -93,6 +93,7 @@
     keys: { title: "Stream Sources", kicker: "Monitor" },
     alerts: { title: "Alerts", kicker: "Monitor" },
     recordings: { title: "Recordings", kicker: "Library" },
+    history: { title: "History", kicker: "Library" },
     overlays: { title: "Overlays", kicker: "Library" },
     plugins: { title: "Plugins", kicker: "Library" },
     deploy: { title: "Deployment", kicker: "System" },
@@ -1540,6 +1541,26 @@
   }
 
   /* ---------- Unavailable library pages ---------- */
+  async function renderHistoryContent() {
+    const root = $("#history-content");
+    if (!root) return;
+    root.innerHTML = '<article class="card"><div class="card-body">' + emptyState("Loading session history", "Reading stored session records.") + '</div></article>';
+    try {
+      const response = await fetch("/api/history?limit=50", { headers: { Accept: "application/json" } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "History request failed");
+      const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+      if (!sessions.length) {
+        root.innerHTML = '<article class="card"><header class="card-head"><div class="card-title"><span>' + icon("history") + '</span><h3>Session history</h3></div></header><div class="card-body">' + emptyState("No session records yet", "Stored sessions will appear here once session recording is connected.") + '</div></article>';
+        return;
+      }
+      const rows = sessions.map((session) => '<tr><td>' + esc(session.title || "Untitled session") + '</td><td>' + esc(session.started_at || "") + '</td><td>' + esc(session.ended_at || "In progress") + '</td><td>' + esc(String(session.duration_seconds ?? "")) + '</td><td>' + esc(String(session.avg_bitrate_kbps ?? "")) + '</td><td>' + esc(String(session.disconnect_count ?? 0)) + '</td></tr>').join("");
+      root.innerHTML = '<article class="card"><header class="card-head"><div class="card-title"><span>' + icon("history") + '</span><h3>Session history</h3></div>' + badge(sessions.length + " shown", "neutral") + '</header><div class="card-body"><table class="table"><thead><tr><th>Title</th><th>Started</th><th>Ended</th><th>Duration seconds</th><th>Average bitrate kbps</th><th>Disconnects</th></tr></thead><tbody>' + rows + '</tbody></table></div></article>';
+    } catch (error) {
+      root.innerHTML = '<article class="card"><div class="card-body">' + emptyState("Session history unavailable", error.message || "The history request failed.") + '</div></article>';
+    }
+  }
+
   function renderRecordingsContent() {
     const state = app.state;
     const root = $("#recordings-content");
@@ -1739,6 +1760,7 @@ function renderSettingsContent() {
       case "automation": renderAutomationContent(); break;
       case "alerts": renderAlertsContent(); break;
       case "recordings": renderRecordingsContent(); break;
+      case "history": renderHistoryContent(); break;
       case "plugins": renderPluginsContent(); break;
       case "deploy": renderDeployContent(); break;
       case "diagnostics": renderDiagnosticsContent(); break;

@@ -18,6 +18,7 @@ from typing import Any, List, Optional, Tuple
 from urllib.parse import parse_qs, urlsplit
 
 from .alerts import AlertStore, AlertStoreError
+from .analytics import list_sessions, summarize_sessions
 from .health import get_health
 from .obs_probe import probe_obs
 from .overlays import render_overlay
@@ -213,6 +214,27 @@ class DashboardHandler(SimpleHTTPRequestHandler):
     def _load_setup(self) -> Optional[SetupConfig]:
         return self.setup_store.load()
 
+    def _handle_history(self) -> None:
+        query = parse_qs(urlsplit(self.path).query)
+        try:
+            limit = int(query.get("limit", ["50"])[-1])
+        except ValueError:
+            self._send_json(400, {"error": "limit must be an integer"})
+            return
+        if not 1 <= limit <= 200:
+            self._send_json(400, {"error": "limit must be between 1 and 200"})
+            return
+        path = getattr(self.server, "analytics_path", None)
+        if path is None or not Path(path).is_file():
+            self._send_json(200, {"sessions": [], "summary": summarize_sessions([])})
+            return
+        try:
+            sessions = list_sessions(path, limit=limit)
+        except Exception as exc:
+            self._send_json(500, {"error": str(exc)})
+            return
+        self._send_json(200, {"sessions": sessions, "summary": summarize_sessions(sessions)})
+
     def do_GET(self) -> None:  # noqa: N802 (stdlib naming)
         path = urlsplit(self.path).path
         if path == "/api/overlay/connection":
@@ -256,6 +278,9 @@ class DashboardHandler(SimpleHTTPRequestHandler):
                 self._send_json(404, {"error": "server not found"})
                 return
             self._send_json(200, item)
+            return
+        if path == "/api/history":
+            self._handle_history()
             return
         if path == "/api/alerts":
             query = parse_qs(urlsplit(self.path).query)
@@ -612,6 +637,7 @@ def create_server(
     *,
     registry_path: str | Path | None = None,
     alert_path: str | Path | None = None,
+    analytics_path: str | Path | None = None,
     setup_path: str | Path | None = None,
     state_path: str | Path | None = None,
     state_service: Optional[DashboardState] = None,
@@ -643,6 +669,7 @@ def create_server(
     server = DashboardHTTPServer((host, port), handler)
     server.server_registry = registry  # type: ignore[attr-defined]
     server.alert_store = alert_store  # type: ignore[attr-defined]
+    server.analytics_path = analytics_path  # type: ignore[attr-defined]
     server.setup_store = setup_store  # type: ignore[attr-defined]
     server.state_service = state_service  # type: ignore[attr-defined]
     server.auth_token = auth_token  # type: ignore[attr-defined]
@@ -652,12 +679,20 @@ def create_server(
     return server
 
 
+def _default_analytics_path():
+    try:
+        return Path.home() / ".streamkit" / "analytics.db"
+    except RuntimeError:
+        return None
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="streamkit dashboard", description="Serve the local streamkit dashboard")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--registry-path", default=None, help="Path to local server registry JSON file")
     parser.add_argument("--alert-path", default=None, help="Path to local alert store JSON file")
+    parser.add_argument("--analytics-path", default=None, help="Path to local session analytics SQLite database (default: ~/.streamkit/analytics.db)")
     parser.add_argument("--setup-path", default=None, help="Path to local setup config JSON file")
     parser.add_argument("--state-path", default=None, help="Path to local dashboard state JSON file")
     parser.add_argument("--tls-cert", default=None, help="TLS certificate PEM file for HTTPS")
@@ -697,6 +732,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             args.port,
             registry_path=args.registry_path,
             alert_path=args.alert_path,
+        analytics_path=args.analytics_path or _default_analytics_path(),
             setup_path=args.setup_path,
             state_path=args.state_path,
             auto_monitor=True,
