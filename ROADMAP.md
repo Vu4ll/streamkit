@@ -1,8 +1,44 @@
 # StreamKit roadmap
 
+**Your PC. Your Stream. Your Rules.**
+
+The free, open-source, self-hosted IRL streaming toolkit. No subscriptions. No mandatory cloud. No account required.
+
 StreamKit is an offline streaming toolkit for IRL streamers, OBS users and content creators. This roadmap shows what works today and what is next. It is a direction, not a promise of dates.
 
 [GitHub Releases](https://github.com/saftman/streamkit/releases) lists the available downloads. See the [v1.0.0 release notes](docs/releases/v1.0.0.md) and [changelog](CHANGELOG.md) for what has landed since the alpha.
+
+## Product phases
+
+StreamKit is developed in four phases. Each phase is useful on its own. Status notes say what is verified today and what is still open.
+
+### StreamKit 1.1 - Plug & Play
+
+Automatic MediaMTX installation, fixing port conflicts, network detection and working OBS automation.
+
+- **Available today on `main`:** dashboard setup wizard, OBS connection test and read-only scene discovery, generated MediaMTX config, offline `streamkit diagnose`.
+- **New in source since v1.0.0:** desktop skips ports owned by other apps (for example OSSForge on 8765) and opens the browser only after confirming its own dashboard; `streamkit manage install|configure|start|stop|status` downloads, verifies and runs MediaMTX; `streamkit connect` detects local addresses, CGNAT hints, tools and ports and proposes LAN/direct/VPN/relay modes.
+- **Still open:** live OBS scene switching and stream control ([#8](https://github.com/saftman/streamkit/issues/8)), firewall and dependency checks in first-run setup, starting managed MediaMTX directly from the desktop app, and verification on a clean Windows VM.
+
+### StreamKit 1.2 - Connect
+
+Remote streaming, VPN integration, QR-code pairing, firewall setup and connection tests.
+
+- **Available today on `main`:** LAN and VPS guides, remote dashboard token and TLS options, read-only relay monitoring through a local SSH tunnel, remote streaming backlog in `docs/planning/streamkit-remote-streaming.md`.
+- **Still open:** optional UPnP/NAT-PMP/PCP helper with explicit approval, dynamic DNS, real remote connectivity test from another network, WireGuard per-device pairing with QR codes and revocation, StreamKit Connect dashboard page, mobile companion evaluation.
+
+### StreamKit 1.3 - Reliability
+
+SRTLA bonding, automatic reconnection, backup streams and reliable BRB scenes.
+
+- **Available today on `main`:** reliability state machine with watchdog timeout and failover, ingest source failover (not network bonding), BRB scene collection generator, connection overlays, local stream health and bitrate monitoring.
+- **Still open:** SRTLA bonding needs a separate SRTLA receiver/gateway (documented, not bundled); end-to-end wiring of the reliability engine to OBS scene switching; verified recovery after PC restart and real mobile network switching tests; BRB scene collection import checks on each platform.
+
+### StreamKit 2.0 - Complete IRL Toolkit
+
+Mobile control, complete monitoring, automatic updates and the simplest possible setup.
+
+- **Still open:** phone-friendly remote control, complete monitoring coverage, signed automatic updates, one-click mobile setup wizard with QR code, plugins, translations and clean-install release QA.
 
 ## Stable release follow-ups
 
@@ -12,9 +48,9 @@ Track the [release checks](https://github.com/saftman/streamkit/milestone/9) sep
 - [x] Upgrade a disposable profile from the public v0.3.0-alpha release, verify redaction in exported diagnostics, and restore an untouched backup. [Windows verification](https://github.com/saftman/streamkit/issues/133#issuecomment-8120944112).
 - [x] Review first-run setup at desktop width and simulated 390 px and 360 px phone widths. Verify keyboard navigation, validation, and recovery with OBS and MediaMTX stopped. [#127](https://github.com/saftman/streamkit/issues/127), [#186](https://github.com/saftman/streamkit/pull/186).
 - [x] Verify read-only scene discovery with real OBS and measured bitrate with a local relay. The live overlay was exercised with OBS Studio 32.2.2, MediaMTX 1.23.0 and FFmpeg on Windows over loopback. [OBS verification](https://github.com/saftman/streamkit/issues/130), [overlay verification](https://github.com/saftman/streamkit/pull/168).
-- [ ] Verify and publish the exact stable build in [#240](https://github.com/saftman/streamkit/issues/240). The desktop verification guide [#129](https://github.com/saftman/streamkit/issues/129), additional browser security headers [#28](https://github.com/saftman/streamkit/issues/28) and code signing [#30](https://github.com/saftman/streamkit/issues/30) are tracked follow-ups.
+- [x] Verified and published v1.0.0 in [#240](https://github.com/saftman/streamkit/issues/240). The desktop verification guide [#129](https://github.com/saftman/streamkit/issues/129), additional browser security headers [#28](https://github.com/saftman/streamkit/issues/28) and code signing [#30](https://github.com/saftman/streamkit/issues/30) are tracked follow-ups.
 
-The [v1.1 milestone](https://github.com/saftman/streamkit/milestone/10) tracks dashboard localization, the first German catalog and instructions for community translators.
+The [StreamKit Remote Streaming milestone](https://github.com/saftman/streamkit/milestone/12) tracks safe dashboard startup, managed MediaMTX, StreamKit Connect, WireGuard/relay remote access and the mobile setup wizard (issues #246–#258). The [v1.1 milestone](https://github.com/saftman/streamkit/milestone/10) tracks dashboard localization, the first German catalog and instructions for community translators.
 
 The [Dashboard UI/UX redesign milestone](https://github.com/saftman/streamkit/milestone/11) covers the design and implementation of desktop and mobile workflows across the dashboard. [Follow the lead design issue](https://github.com/saftman/streamkit/issues/233).
 
