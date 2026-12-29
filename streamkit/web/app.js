@@ -1830,7 +1830,7 @@ function renderSettingsContent() {
   }
 
   /* ---------- OBS overlay editor ---------- */
-  const overlayDefaults = { brb: "Be right back", offline: "Stream offline", lowbitrate: "Signal is unstable" };
+  const overlayDefaults = { brb: "Be right back", offline: "Stream offline", lowbitrate: "Low Bitrate" };
   let overlayTimer;
   let overlayRevision = 0;
   let currentOverlay;
@@ -1844,7 +1844,7 @@ function renderSettingsContent() {
     if (overlayToken) url.hash = "token=" + encodeURIComponent(overlayToken);
     $("#connection-overlay-url").value = url.href;
     const previewUrl = new URL("/connection-overlay.html", window.location.origin);
-    previewUrl.searchParams.set("mode", mode);
+    previewUrl.search = url.search;
     previewUrl.searchParams.set("preview", $("#connection-overlay-preview-state").value);
     $("#connection-overlay-preview").src = previewUrl.href;
   }
@@ -1859,9 +1859,12 @@ function renderSettingsContent() {
     }
   }
 
-  function queueOverlayPreview() {
+  function queueOverlayPreview(event) {
     const form = $("#overlay-form");
     const { kind, text, background, canvas } = form.elements;
+    if (event && event.target === kind) {
+      background.value = kind.value === "lowbitrate" ? "transparent" : "dark";
+    }
     const revision = ++overlayRevision;
     const portrait = canvas.value === "portrait";
     const preview = $("#overlay-preview");

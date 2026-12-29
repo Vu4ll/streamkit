@@ -55,6 +55,52 @@ class DashboardSmokeTests(unittest.TestCase):
         self.thread.join(timeout=5)
         self.server.server_close()
 
+    def test_connection_overlay_layout_and_private_preview(self) -> None:
+        base = f"http://127.0.0.1:{self.port}"
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path=os.environ.get("STREAMKIT_CHROMIUM_PATH"))
+            try:
+                page = browser.new_page()
+                page.goto(base, wait_until="domcontentloaded")
+                page.locator('button.nav-link[data-page="overlays"]').click()
+                page.locator("#connection-overlay-token").fill("demo-only")
+                page.locator("#connection-overlay-mode").select_option("always")
+                url = page.locator("#connection-overlay-url").input_value()
+                self.assertEqual(url, base + "/connection-overlay.html?mode=always#token=demo-only")
+                preview = page.locator("#connection-overlay-preview").get_attribute("src")
+                self.assertNotIn("demo-only", preview)
+                self.assertIn("preview=low", preview)
+                page.locator('#overlay-form select[name="kind"]').select_option("lowbitrate")
+                expect(page.locator('#overlay-form select[name="background"]')).to_have_value("transparent")
+                exported = page.frame_locator("#overlay-preview")
+                expect(exported.locator("h1")).to_have_text("Low Bitrate")
+                expect(exported.locator("body")).to_have_css("background-color", "rgba(0, 0, 0, 0)")
+                card = page.locator("#connection-card")
+                for width, height in ((1920, 1080), (1080, 1920), (400, 100), (390, 219)):
+                    page.set_viewport_size({"width": width, "height": height})
+                    page.goto(base + "/connection-overlay.html?preview=low")
+                    expect(card).to_have_text("Low Bitrate")
+                    expect(page.locator("#connection-bitrate")).to_be_hidden()
+                    expect(card.locator("svg")).to_have_count(0)
+                    for locator in [page.locator("body"), card, card.locator("h1")]:
+                        expect(locator).to_have_css("background-color", "rgba(0, 0, 0, 0)")
+                    title = card.locator("h1").bounding_box()
+                    self.assertAlmostEqual(title["x"] + title["width"] / 2, width / 2, delta=1)
+                    self.assertGreater(title["y"], height * .63)
+                    self.assertLess(title["y"] + title["height"], height * .96)
+                page.goto(preview)
+                expect(page.locator("#connection-bitrate")).to_have_text("(640 kbps)")
+                page.goto(base + "/connection-overlay.html?preview=offline")
+                expect(card).to_have_text("No Signal")
+                expect(page.locator("#connection-bitrate")).to_be_hidden()
+                page.goto(base + "/connection-overlay.html?preview=good")
+                expect(page.locator("#preview-note")).to_be_visible()
+                expect(card).to_be_hidden()
+                page.goto(base + "/connection-overlay.html?preview=good&mode=always")
+                expect(page.locator("#connection-bitrate")).to_have_text("3,200 kbps")
+            finally:
+                browser.close()
+
     def test_overview_navigation_and_shortcuts_dialog(self) -> None:
         launch_kwargs = {}
         chromium_path = os.environ.get("STREAMKIT_CHROMIUM_PATH")
